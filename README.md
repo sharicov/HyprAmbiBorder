@@ -10,7 +10,7 @@ so it keeps working across Hyprland updates.
 
 - **Per-window effects:** the focused window and the others look different; themes can be set per workspace
   or per window (by class or title)
-- **Themes as TOML:** 18 included, easy to write, installable from GitHub
+- **Themes as TOML:** 21 included, easy to write, installable from GitHub
 - **Mouse glow:** a light on the border follows your cursor, fading out on distant windows
 - **Wobble:** a damped-spring ripple runs along the border when the cursor moves between windows
 - **Traveling glow:** a highlight hops between windows (reading order, serpentine, clockwise, random, on the beat, or following focus)
@@ -132,7 +132,10 @@ Included themes:
 
 | theme | look |
 |---|---|
-| `wallpaper-flow` | wallpaper colors flowing around the border (default) |
+| `wallpaper-flow` | several wallpaper colors flowing around the border at once (default) |
+| `tv-ambilight` | Philips-Ambilight-style warm yellow, orange, red and green segments |
+| `led-strip` | RGB LED strip: five saturated color segments flowing around |
+| `ambient-blue` | car-interior ambient light: a long soft blue glow swelling along the border |
 | `wallpaper-flow-mouse` | the same plus a cursor-following glow and wobble |
 | `aurora` | northern lights drifting through your wallpaper colors |
 | `mouse-light` | a white light on the border follows your cursor |
@@ -211,7 +214,7 @@ theme = "fountain"
 
 [render]
 fps = 30                # 5..144; 30 looks smooth for gradients
-stops = 8               # gradient stops per border (2..10)
+stops = 10              # gradient stops per border (2..10, the Hyprland limit)
 angle_offset = 0.0      # calibrate gradient direction (see Troubleshooting)
 mouse_smooth = 14.0     # how quickly the glow follows the cursor
 dup_first_color = false # workaround if your Hyprland ignores the first gradient color
@@ -267,10 +270,23 @@ stiffness = 140.0
 damping = 6.0
 ```
 
-Effects: `solid`, `breathe`, `pulse`, `rainbow`, `gradient`, `palette`, `rain`, `scanner`, `twinkle`, `wave`, `aurora`, `neon`.
+Effects: `solid`, `breathe`, `pulse`, `rainbow`, `gradient`, `palette`, `strip`, `rain`, `scanner`, `twinkle`, `wave`, `aurora`, `neon`.
 Directions: `right down left up cw ccw bounce random music`. Spotlight routes: `reading serpentine cw ccw up down left right mru random music follow`.
 The full reference is in [docs/THEMES.md](docs/THEMES.md), and validation runs with
 `python3 scripts/validate_themes.py themes/my-theme.toml`.
+
+## Making the effect more pronounced
+
+Hyprland limits a border gradient to 10 color stops across the window, so a few settings matter a lot:
+
+- **Thicker border:** `general.border_size = 4` (up to 6) makes every effect easier to see. A 1-2 px border makes any effect look like a dot.
+- **More color on screen at once:** use the `strip`, `rainbow` or `aurora` effects (themes `led-strip`, `tv-ambilight`, `wallpaper-flow`, `jelly`).
+- **Wider, longer effects:** in `rain`, raise `trail`; in `scanner`, raise `width` or `bands`; in `[mouse]`, raise `width` and `radius`.
+- **Boost the colors:** in `config.toml`, `saturation_boost = 1.25` and `brightness_boost = 1.1`.
+- **Keep `stops = 10`** (the default).
+
+A soft halo that glows *outside* the window (like a TV's Ambilight on a wall) cannot be drawn with border colors;
+that needs a compositor plugin or shader.
 
 ## Music and wallpaper colors
 
@@ -339,8 +355,8 @@ Performance notes:
 
 ## Limitations
 
-- Gradients have at most about 10 stops, so rain "dots" are soft blobs. Pixel-crisp effects, sprites, blur glow and shaders
-  would need a compositor plugin.
+- Gradients have at most 10 stops, so effects are soft bands rather than crisp pixels. Pixel-crisp effects, sprites, an
+  outside halo glow and shaders would need a compositor plugin.
 - Border thickness is not animated: changing it makes Hyprland re-layout your windows.
 - hyprpaper and swaybg have no change events (use `hyprambiborder refresh`).
 - No TUI yet; `preview` is the live preview.
