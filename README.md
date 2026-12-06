@@ -11,18 +11,47 @@ so it keeps working across Hyprland updates.
 - **Per-window effects:** the focused window and the others look different; themes can be set per workspace
   or per window (by class or title)
 - **Themes as TOML:** 23 included, easy to write, installable from GitHub
-- **Wide glow behind windows:** drives Hyprland's native shadow/glow with the same animated colors as the border
+- **Glow behind every theme:** drives Hyprland's native shadow/glow with the same animated colors as the border, kept gentle on purpose
 - **Mouse glow:** a light on the border follows your cursor, fading out on distant windows
 - **Wobble:** a damped-spring ripple runs along the border when the cursor moves between windows
 - **Traveling glow:** a highlight hops between windows (reading order, serpentine, clockwise, random, on the beat, or following focus)
 - **Music mode:** reacts to audio (cava) and can use the playing track's cover art as its palette (playerctl)
 - **Wallpaper-aware:** palettes from swww/awww, hyprpaper or swaybg wallpapers (wallust first, built-in extractor as fallback), cached
-- **Smooth colors:** all interpolation in OKLCH with gamut mapping, so there are no muddy mid-tones or abrupt switches
+- **Smooth, calm colors:** all interpolation in OKLCH with gamut mapping, a global speed control (default 0.6) and a low-pass filter, so colors glide instead of jumping or flickering
+- **Tab completion** for commands and theme names (bash, zsh, fish), and `hyprambiborder deps` to install missing optional tools
 - **Cheap:** event-driven, no polling loops; the frame timer sleeps when nothing is animating
 - **Live preview** in the terminal, hot-reloaded config and themes, multi-monitor aware
 
-> **Status: v0.1, early.** It builds, and the Hyprland border calls were verified by hand on 0.57.2 (Lua config).
-> Expect rough edges and please open issues.
+> **Status: v2.0.** The Hyprland border calls were verified by hand on 0.57.2 (Lua config). See [What's new in v2](#whats-new-in-v2)
+> and [Upgrading from 0.1](#upgrading-from-01). Expect rough edges and please open issues.
+
+## What's new in v2
+
+- **Calmer colors.** All effects run at 0.6 of their written speed (`render.speed`), the neon flicker is gentler, and a low-pass
+  filter (`render.color_smooth`) makes displayed colors glide toward their target instead of jumping, including on focus changes.
+  Want it livelier? Set `speed = 1.0` and `color_smooth = 0`.
+- **Gentler glow.** The glow of every built-in theme is about 40 percent weaker and narrower. Scale all of them at once with
+  `render.glow_strength` (0.5 = half as bright).
+- **Glow for every theme.** All 23 built-in themes now have a tuned `[glow]`, and any theme without one (your own or from the
+  gallery) gets a soft default (`render.glow_default`). A theme can opt out with `[glow] enabled = false`, and fast effects use
+  `flat = true` so the glow does not flicker.
+- **Tab completion** of commands and theme names for bash, zsh and fish, installed by `scripts/install.sh`.
+- **`hyprambiborder deps`** and an install offer at the end of `doctor` for missing optional tools.
+- **PATH fix**: the installer repairs a missing `~/.local/bin` on PATH, and `doctor` reports it. See the [fix](#fix-hyprambiborder-command-not-found).
+- `theme set` suggests close names when you mistype one. Version bumped to 2.0.0.
+
+### Upgrading from 0.1
+
+```bash
+cd ~ && tar xzf ~/Downloads/hyprambiborder.tar.gz     # unpack over the old folder
+cd hyprambiborder && cargo build --release && bash scripts/install.sh
+systemctl --user restart hyprambiborder.service        # or restart "hyprambiborder daemon" however you start it
+```
+
+Your `config.toml`, `state.json` and your own themes are kept. The new `[render]` keys have defaults, so an old config just works;
+add them from `examples/config.toml` when you want to tune them. A user theme with the same name as a built-in one still
+overrides it, which also means an old copy of a built-in theme in `~/.config/hyprambiborder/themes/` keeps its old, stronger glow
+(delete it with `hyprambiborder theme remove NAME` to get the new one).
 
 ## Requirements
 
@@ -39,33 +68,106 @@ so it keeps working across Hyprland updates.
 | `curl` | theme gallery downloads |
 | `rofi`, `wofi`, `fuzzel` or `fzf` | the theme picker script |
 
+You do not have to install these by hand: `hyprambiborder doctor` lists what is missing and offers to install it,
+and `hyprambiborder deps` does the same on its own (see [Optional tools](#optional-tools)).
+
 ## Installation
 
+### Step-by-step guide
+
+From the release tarball (or `git clone https://github.com/sharicov/hyprambiborder` and skip the first line):
+
 ```bash
-git clone https://github.com/sharicov/hyprambiborder
-cd hyprambiborder
-cargo test                   # optional: unit tests
-bash scripts/install.sh      # builds, installs to ~/.local/bin, creates ~/.config/hyprambiborder/
+cd ~ && tar xzf ~/Downloads/hyprambiborder.tar.gz
+cd hyprambiborder && cargo build --release && cargo test
+bash scripts/install.sh
+hyprambiborder doctor
+hyprambiborder daemon
 ```
 
-In fish, make sure `~/.local/bin` is on your PATH (once):
+What each step does:
+
+1. **Unpack and build.** `cargo build --release` produces `target/release/hyprambiborder`; `cargo test` is optional.
+2. **`bash scripts/install.sh`** builds again if needed and then:
+   - copies the binary to `~/.local/bin` (plus the theme picker and the systemd service file),
+   - creates `~/.config/hyprambiborder/` with a default `config.toml` (an existing one is never overwritten),
+   - **adds `~/.local/bin` to your PATH** if it is missing (fish: `fish_add_path`; bash and zsh: one line in `~/.bashrc` / `~/.zshrc`),
+   - installs **Tab completions** for fish, bash and zsh,
+   - offers to install missing optional tools when you run it in a terminal.
+3. **`hyprambiborder doctor`** (inside Hyprland, with a window focused) checks everything and flashes the border for a second.
+4. **`hyprambiborder daemon`** runs it in the foreground so you can see messages. When you are happy, use [Autostart](#autostart).
+
+Set `HYPRAMBIBORDER_NO_PATH=1` to stop the installer from touching your shell startup files.
+
+### Fix: `hyprambiborder: command not found`
+
+The installer puts the binary in `~/.local/bin`, and many systems do not have that folder on `PATH`. Check:
 
 ```fish
-fish_add_path ~/.local/bin
+# fish
+ls -l ~/.local/bin/hyprambiborder     # the file exists...
+printf '%s\n' $PATH | grep local      # ...but ~/.local/bin is not in this list
+fish_add_path ~/.local/bin            # the fix: permanent, and active in open fish windows right away
 ```
 
-Manual install, if you prefer:
+```bash
+# bash / zsh (PATH is separated by colons, not spaces)
+echo "$PATH" | tr ':' '\n' | grep local
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc    # use ~/.zshrc for zsh
+source ~/.bashrc
+```
+
+Running `bash scripts/install.sh` again does this for you. Until then you can call the binary by its full path:
+`~/.local/bin/hyprambiborder doctor` (or `./target/release/hyprambiborder doctor` from the project folder).
+`doctor` also reports this problem at the top of its output.
+
+### Manual install
 
 ```bash
 cargo build --release
 install -Dm755 target/release/hyprambiborder ~/.local/bin/hyprambiborder
+hyprambiborder completions fish > ~/.config/fish/completions/hyprambiborder.fish   # optional
 ```
 
-Check that everything works (run it inside Hyprland, with a window focused; it flashes that window's border for a second):
+For bash use `hyprambiborder completions bash > ~/.local/share/bash-completion/completions/hyprambiborder`.
+For zsh use `hyprambiborder completions zsh > ~/.local/share/zsh/site-functions/_hyprambiborder` and put
+`fpath=(~/.local/share/zsh/site-functions $fpath)` in `~/.zshrc` before `compinit`.
+
+### Optional tools
+
+`hyprambiborder doctor` ends with a list like this:
+
+```
+  wallust    missing  palette extraction (built-in extractor is the fallback)
+  cava       missing  audio-reactive effects
+  playerctl  missing  music detection and album-art palettes
+  curl       found    theme gallery downloads
+  swww       missing  wallpaper detection
+```
+
+Nothing is required: without them you get a default palette, no music reaction and so on. To add them, answer `y` when
+`doctor` offers, or run:
 
 ```bash
-hyprambiborder doctor
+hyprambiborder deps          # shows the exact command (for example: sudo pacman -S --needed wallust cava playerctl hyprpaper) and asks first
+hyprambiborder deps --yes    # no question
+hyprambiborder doctor --no-install   # doctor without the offer
 ```
+
+Supported package managers: pacman, apt, dnf, zypper. A tool that your distribution does not package (wallust on apt and dnf)
+is listed with a hint instead. For wallpaper detection you only need **one** of swww, awww, hyprpaper or swaybg, and it has to be
+running and have a wallpaper set: `Wallpaper: none detected` means none of them answered.
+
+### Tab completion
+
+After install, Tab completes commands, subcommands and **theme names**, including themes you installed yourself:
+
+```bash
+hyprambiborder theme set ma<Tab>        # -> matrix
+hyprambiborder preview neon-<Tab>       # -> neon-halo, neon-sign
+```
+
+Open a new terminal after installing. Print a script yourself with `hyprambiborder completions bash|zsh|fish`.
 
 ### Autostart
 
@@ -186,7 +288,9 @@ To publish your own: put `themes/<name>.toml` files in a GitHub repo, run `pytho
 
 | command | what it does |
 |---|---|
-| `hyprambiborder doctor` | check Hyprland IPC, border and glow support, cursor position, optional tools, wallpaper (the glow test flashes a glow and reloads your config) |
+| `hyprambiborder doctor` | check PATH, Hyprland IPC, border and glow support, cursor position, optional tools, wallpaper, and offer to install missing tools (the glow test flashes a glow and reloads your config); `--no-install` skips the offer |
+| `hyprambiborder deps [--yes]` | install the missing optional tools (wallust, cava, playerctl, a wallpaper tool) with pacman, apt, dnf or zypper |
+| `hyprambiborder completions bash\|zsh\|fish` | print a shell completion script |
 | `hyprambiborder palette` | print the detected wallpaper palette |
 | `hyprambiborder refresh` | re-read the wallpaper (call it from your wallpaper script) |
 | `hyprambiborder reset` | remove every border override the daemon set |
@@ -221,10 +325,14 @@ stops = 10              # gradient stops per border (2..10, the Hyprland limit)
 angle_offset = 0.0      # calibrate gradient direction (see Troubleshooting)
 mouse_smooth = 14.0     # how quickly the glow follows the cursor
 dup_first_color = false # workaround if your Hyprland ignores the first gradient color
-glow = true             # allow themes to drive Hyprland's shadow/glow
+glow = true             # master switch for the glow behind windows
+glow_default = true     # themes without a [glow] section get a soft default glow
+glow_strength = 1.0     # multiplies every glow's opacity (0.5 = half as bright)
+speed = 0.6             # global effect speed (1.0 = as written in the theme)
+color_smooth = 8.0      # colors glide toward their target (higher = snappier, 0 = off)
 
 [colors]
-saturation_boost = 1.0
+saturation_boost = 1.0  # example/config.toml ships 1.1
 brightness_boost = 1.0
 
 [audio]
@@ -289,14 +397,26 @@ Hyprland limits a border gradient to 10 color stops across the window, so a few 
 - **Boost the colors:** in `config.toml`, `saturation_boost = 1.25` and `brightness_boost = 1.1`.
 - **Keep `stops = 10`** (the default).
 
-- **A wide glow behind the windows:** themes with a `[glow]` section (`glow-duo`, `tv-ambilight`, `led-strip`,
-  `ambient-blue`, `neon-halo`) drive Hyprland's native shadow/glow with the border colors. See below.
+- **A stronger glow:** raise `glow_strength` (try 1.5) or `intensity` and `range` in a theme's `[glow]`. See below.
+- **Faster or more flickery:** raise `speed` toward 1.0 and lower `color_smooth`. The defaults favor calm.
 
 ## Glow behind the windows
 
-Themes can add a `[glow]` section (see [docs/THEMES.md](docs/THEMES.md)). The daemon then feeds the theme's
-colors, gradients included, into Hyprland's own `decoration.shadow` (a soft light behind and around windows) and/or
-`decoration.glow` (an inner glow). Try `hyprambiborder theme set glow-duo`.
+Every built-in theme has a `[glow]` section (see [docs/THEMES.md](docs/THEMES.md)), and since v2 any theme without one gets a soft
+default. The daemon feeds the theme's colors, gradients included, into Hyprland's own `decoration.shadow` (a soft light behind and
+around windows) and/or `decoration.glow` (an inner glow). Try `hyprambiborder theme set glow-duo`.
+
+It is deliberately gentle. Tune it in `config.toml`:
+
+```toml
+[render]
+glow_strength = 0.6    # dimmer; 0 = effectively off
+glow_default = false   # only themes with their own [glow] glow
+glow = false           # no glow at all, borders only
+```
+
+The glow replaces your own `decoration.shadow` settings while a theme is active; they come back when the daemon stops.
+If you prefer to keep your shadow, set `glow = false`.
 
 To make the light come from *behind* a window, give windows some transparency in `hyprland.lua`:
 
@@ -331,7 +451,18 @@ Set `allow_run = false` if you only want wallust to run from your own scripts. W
 
 ## Troubleshooting
 
-**`hyprambiborder: command not found`**: the binary is in `~/.local/bin` (see Installation) or use `./target/release/hyprambiborder`.
+**`hyprambiborder: command not found`**: `~/.local/bin` is not on your PATH. Run `fish_add_path ~/.local/bin` (fish) or re-run
+`bash scripts/install.sh`; details in [the fix](#fix-hyprambiborder-command-not-found). Meanwhile `~/.local/bin/hyprambiborder` works.
+
+**`doctor` says tools are missing, or `Wallpaper: none detected`**: optional. Run `hyprambiborder deps` to install them, and make sure
+one wallpaper tool (swww/awww, hyprpaper or swaybg) is running with a wallpaper set. Without it the default palette is used.
+
+**Colors are too slow or too calm now**: `speed = 1.0` and `color_smooth = 0` under `[render]` restore the v0.1 feel.
+
+**The glow is too strong or replaces my shadow**: lower `glow_strength`, set `glow_default = false`, or `glow = false`.
+
+**Tab completion does nothing**: open a new terminal. In zsh `fpath` must contain `~/.local/share/zsh/site-functions` before `compinit`;
+in bash the `bash-completion` package must be installed.
 
 **Run `hyprambiborder doctor` first.** It reports which border backend your Hyprland accepts and whether gradients work.
 
@@ -369,11 +500,13 @@ playerctl/cava ──┘   frame timer: off / 10 Hz / fps
 |---|---|
 | `ipc.rs` | Hyprland sockets, `j/clients`, `j/monitors`, `j/cursorpos`, border backends (Lua `set_prop`, legacy `setprop`) |
 | `theme.rs` | TOML data model, validation, builtin themes |
-| `effects.rs` | effect layers to gradient stops |
+| `effects.rs` | effect layers to gradient stops, the color low-pass filter, averaged (flat) glow colors |
 | `motion.rs` | integrated phase/angle so direction changes never jump; random and music-driven directions |
 | `scene.rs` | window ordering and the traveling spotlight |
 | `mouse.rs` | cursor glow, spring physics, hover detection |
 | `color.rs` | OKLCH math, shortest-arc hue blending, gamut mapping |
+| `deps.rs` | missing optional tools and the install offer (`deps`, end of `doctor`) |
+| `completions.rs` | embeds the bash, zsh and fish completion scripts from `completions/` |
 | `wallpaper.rs` | wallpaper backends, wallust, built-in extractor, palette cache |
 | `audio.rs` | playerctl follower, cava lifecycle, beat detection |
 | `gallery.rs` | https-only, size-capped, validated theme downloads |
@@ -390,7 +523,7 @@ Performance notes:
   outside halo glow and shaders would need a compositor plugin.
 - Border thickness is not animated: changing it makes Hyprland re-layout your windows.
 - hyprpaper and swaybg have no change events (use `hyprambiborder refresh`).
-- No TUI yet; `preview` is the live preview.
+- No TUI yet; `preview` is the live preview. It follows `render.speed` but not the color smoothing or the glow, so the real thing looks a little softer.
 
 ## Development
 
