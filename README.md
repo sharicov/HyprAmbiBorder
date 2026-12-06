@@ -10,7 +10,8 @@ so it keeps working across Hyprland updates.
 
 - **Per-window effects:** the focused window and the others look different; themes can be set per workspace
   or per window (by class or title)
-- **Themes as TOML:** 21 included, easy to write, installable from GitHub
+- **Themes as TOML:** 23 included, easy to write, installable from GitHub
+- **Wide glow behind windows:** drives Hyprland's native shadow/glow with the same animated colors as the border
 - **Mouse glow:** a light on the border follows your cursor, fading out on distant windows
 - **Wobble:** a damped-spring ripple runs along the border when the cursor moves between windows
 - **Traveling glow:** a highlight hops between windows (reading order, serpentine, clockwise, random, on the beat, or following focus)
@@ -134,6 +135,8 @@ Included themes:
 |---|---|
 | `wallpaper-flow` | several wallpaper colors flowing around the border at once (default) |
 | `tv-ambilight` | Philips-Ambilight-style warm yellow, orange, red and green segments |
+| `glow-duo` | wide glow behind windows: orange around the focused one, blue around the rest |
+| `neon-halo` | flickering neon borders with a matching halo, pink on focus and cyan elsewhere |
 | `led-strip` | RGB LED strip: five saturated color segments flowing around |
 | `ambient-blue` | car-interior ambient light: a long soft blue glow swelling along the border |
 | `wallpaper-flow-mouse` | the same plus a cursor-following glow and wobble |
@@ -183,7 +186,7 @@ To publish your own: put `themes/<name>.toml` files in a GitHub repo, run `pytho
 
 | command | what it does |
 |---|---|
-| `hyprambiborder doctor` | check Hyprland IPC, border support, cursor position, optional tools, wallpaper |
+| `hyprambiborder doctor` | check Hyprland IPC, border and glow support, cursor position, optional tools, wallpaper (the glow test flashes a glow and reloads your config) |
 | `hyprambiborder palette` | print the detected wallpaper palette |
 | `hyprambiborder refresh` | re-read the wallpaper (call it from your wallpaper script) |
 | `hyprambiborder reset` | remove every border override the daemon set |
@@ -218,6 +221,7 @@ stops = 10              # gradient stops per border (2..10, the Hyprland limit)
 angle_offset = 0.0      # calibrate gradient direction (see Troubleshooting)
 mouse_smooth = 14.0     # how quickly the glow follows the cursor
 dup_first_color = false # workaround if your Hyprland ignores the first gradient color
+glow = true             # allow themes to drive Hyprland's shadow/glow
 
 [colors]
 saturation_boost = 1.0
@@ -285,8 +289,33 @@ Hyprland limits a border gradient to 10 color stops across the window, so a few 
 - **Boost the colors:** in `config.toml`, `saturation_boost = 1.25` and `brightness_boost = 1.1`.
 - **Keep `stops = 10`** (the default).
 
-A soft halo that glows *outside* the window (like a TV's Ambilight on a wall) cannot be drawn with border colors;
-that needs a compositor plugin or shader.
+- **A wide glow behind the windows:** themes with a `[glow]` section (`glow-duo`, `tv-ambilight`, `led-strip`,
+  `ambient-blue`, `neon-halo`) drive Hyprland's native shadow/glow with the border colors. See below.
+
+## Glow behind the windows
+
+Themes can add a `[glow]` section (see [docs/THEMES.md](docs/THEMES.md)). The daemon then feeds the theme's
+colors, gradients included, into Hyprland's own `decoration.shadow` (a soft light behind and around windows) and/or
+`decoration.glow` (an inner glow). Try `hyprambiborder theme set glow-duo`.
+
+To make the light come from *behind* a window, give windows some transparency in `hyprland.lua`:
+
+```lua
+hl.config({
+    decoration = {
+        active_opacity = 0.92,
+        inactive_opacity = 0.85,
+        blur = { enabled = true },
+    },
+})
+```
+and keep `ignore_window = false` in the theme's `[glow]` section (the default theme setting for `glow-duo`).
+
+Limits: Hyprland has **one glow color per state for the whole screen**, so all focused windows share one glow and
+all unfocused windows share another (per-window glow colors are not possible). The glow follows the theme of the
+focused window. Range is at most 100 px. Gradients and the inner glow need Hyprland 0.56+. The glow needs the Lua
+backend (Hyprland 0.55+). Turn it off with `glow = false` under `[render]` in `config.toml`. When you leave a glow
+theme, or stop the daemon, Hyprland's config is reloaded to restore your own shadow and glow settings.
 
 ## Music and wallpaper colors
 
@@ -313,6 +342,8 @@ terminal and read its messages). Check that `hyprambiborder doctor` shows a work
 Adjust `render.angle_offset` in `config.toml` (try 90, 180 or 270).
 
 **The first color of gradients is missing:** some Hyprland builds ignore the first gradient color. Set `dup_first_color = true`.
+
+**No glow appears:** run `hyprambiborder doctor` and read the three glow lines. Check `glow = true` in `[render]`, that the theme has a `[glow]` section, and for `inner` or gradient glows that you run Hyprland 0.56+. A glow behind a window is only visible through translucent windows or in the gaps between windows (see Glow behind the windows).
 
 **Colors lag or fade slowly:** disable Hyprland's border animations (see Autostart).
 
