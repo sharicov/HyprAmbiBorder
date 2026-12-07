@@ -43,8 +43,8 @@ so it keeps working across Hyprland updates.
 ### Upgrading from 0.1
 
 ```bash
-cd ~ && tar xzf ~/Downloads/hyprambiborder.tar.gz     # unpack over the old folder
-cd hyprambiborder && cargo build --release && bash scripts/install.sh
+tar xzf ~/Downloads/hyprambiborder.tar.gz -C ~    # unpack over the old folder (adjust the path)
+cd ~/hyprambiborder && cargo build --release && bash scripts/install.sh
 systemctl --user restart hyprambiborder.service        # or restart "hyprambiborder daemon" however you start it
 ```
 
@@ -75,11 +75,11 @@ and `hyprambiborder deps` does the same on its own (see [Optional tools](#option
 
 ### Step-by-step guide
 
-From the release tarball (or `git clone https://github.com/sharicov/hyprambiborder` and skip the first line):
+From the release tarball (the first line assumes it is in `~/Downloads`; change the path if not), or `git clone https://github.com/sharicov/hyprambiborder` and skip the first line):
 
 ```bash
-cd ~ && tar xzf ~/Downloads/hyprambiborder.tar.gz
-cd hyprambiborder && cargo build --release && cargo test
+tar xzf ~/Downloads/hyprambiborder.tar.gz -C ~     # adjust the path to wherever you saved the tarball
+cd ~/hyprambiborder && cargo build --release && cargo test
 bash scripts/install.sh
 hyprambiborder doctor
 hyprambiborder daemon
@@ -154,8 +154,9 @@ hyprambiborder deps --yes    # no question
 hyprambiborder doctor --no-install   # doctor without the offer
 ```
 
-Supported package managers: pacman, apt, dnf, zypper. A tool that your distribution does not package (wallust on apt and dnf)
-is listed with a hint instead. For wallpaper detection you only need **one** of swww, awww, hyprpaper or swaybg, and it has to be
+Supported package managers: pacman, apt, dnf, zypper. A package the repositories do not have is left out of the main command and
+listed with a hint instead: on Arch `wallust` is an AUR package, so `deps` offers a second command with `paru` or `yay` if you have one
+(otherwise `cargo install wallust` works). For wallpaper detection you only need **one** of swww, awww, hyprpaper or swaybg, and it has to be
 running and have a wallpaper set: `Wallpaper: none detected` means none of them answered.
 
 ### Tab completion
